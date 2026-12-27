@@ -329,9 +329,47 @@
         <line x1="10" x2="10.01" y1="16" y2="16" />
       </Icon>
     );
+    const Lock = (p) => (
+      <Icon {...p}>
+        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </Icon>
+    );
 
     // ========================================================================
-    // KONFIGURASI TEMA (INDIGO DEFAULT), SUMBER KUNCI, & CONTOH SOAL BAWAAN
+    // ERROR BOUNDARY (PENGAMAN TAMPILAN JIKA TERJADI ERROR TAK TERDUGA)
+    // ========================================================================
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { hasError: false, message: '' };
+      }
+      static getDerivedStateFromError(error) {
+        return { hasError: true, message: error?.message || 'Terjadi kesalahan aplikasi.' };
+      }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="min-h-screen neon-bg flex items-center justify-center p-4">
+              <div className="neon-card rounded-2xl p-6 max-w-md w-full text-center space-y-3">
+                <h2 className="font-bold text-slate-900 text-lg">Ups, terjadi kendala tampilan</h2>
+                <p className="text-xs text-slate-600">{this.state.message}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="px-4 py-2.5 rounded-xl neon-btn-primary text-white text-xs font-semibold"
+                >
+                  Muat Ulang Aplikasi
+                </button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    // ========================================================================
+    // KONFIGURASI TEMA CLEAN LIGHT NEON, LABEL SUMBER KUNCI, & CONTOH SOAL
     // ========================================================================
     const KEY_SOURCES = {
       'auto-format': {
@@ -356,13 +394,15 @@
       }
     };
 
-    const THEME_INDIGO = {
-      name: 'Clean Light Neon',
-      gradient: 'from-cyan-500 via-indigo-600 to-fuchsia-600',
-      primary: 'neon-btn-primary',
-      primarySoft: 'bg-cyan-50 text-indigo-700 border-cyan-300',
-      badge: 'bg-indigo-100 text-indigo-700',
-      ring: 'neon-option-active'
+    const THEMES = {
+      neon: {
+        name: 'Clean Light Neon',
+        gradient: 'from-cyan-500 via-indigo-600 to-fuchsia-600',
+        primary: 'neon-btn-primary',
+        primarySoft: 'bg-cyan-50 text-indigo-700 border-cyan-300',
+        badge: 'bg-cyan-100 text-indigo-700',
+        ring: 'neon-option-active'
+      }
     };
 
     const SAMPLE_QUIZ_TEXT = `1. Planet terbesar di tata surya kita adalah...
@@ -390,9 +430,8 @@ B. 68
 D. 82`;
 
     // ========================================================================
-    // FUNGSI PARSER OTOMATIS DOKUMEN SOAL PG (TEKS & WORD .DOCX XML)
+    // FUNGSI PARSER OTOMATIS DOKUMEN SOAL PG (TEKS & WORD .DOCX)
     // ========================================================================
-
     function splitInlineOptions(rawLine) {
       const cleaned = rawLine.replace(/\u00a0/g, ' ').trim();
       if (!cleaned) return [];
@@ -505,11 +544,12 @@ D. 82`;
       if (!question || !question.options || question.options.length === 0) return null;
       const qText = (question.text || '').toLowerCase();
 
-      // 1. Evaluasi aritmatika dasar
       const mathMatch = qText.match(/(\d+)\s*([x×\*\+\-\/÷])\s*(\d+)(?:\s*([x×\*\+\-\/÷])\s*(\d+))?/);
       if (mathMatch) {
         try {
-          const expr = mathMatch[0].replace(/[x×]/g, '*').replace(/÷/g, '/');
+          const expr = mathMatch[0]
+            .replace(/[x×]/g, '*')
+            .replace(/÷/g, '/');
           if (/^[\d\s\+\-\*\/]+$/.test(expr)) {
             const result = Function(`"use strict"; return (${expr})`)();
             const foundMath = question.options.find(
@@ -517,10 +557,11 @@ D. 82`;
             );
             if (foundMath) return foundMath.label;
           }
-        } catch (e) {}
+        } catch (e) {
+          // Abaikan jika gagal evaluasi matematika
+        }
       }
 
-      // 2. Basis kata kunci umum materi pelajaran
       const knowledgeRules = [
         { q: ['atletik', 'induk'], a: ['pasi'] },
         { q: ['pencak silat', 'induk'], a: ['ipsi'] },
@@ -549,7 +590,6 @@ D. 82`;
         }
       }
 
-      // 3. Heuristik kesesuaian kata kunci
       const qWords = qText
         .replace(/[^a-z0-9\s]/g, ' ')
         .split(/\s+/)
@@ -697,9 +737,6 @@ D. 82`;
       });
     }
 
-    /**
-     * Pembaca file Word (.docx) langsung dari struktur XML asli via JSZip.
-     */
     async function parseDocxWithJSZip(arrayBuffer) {
       const zip = await window.JSZip.loadAsync(arrayBuffer);
       const docFile = zip.file('word/document.xml');
@@ -745,7 +782,6 @@ D. 82`;
         return results;
       };
 
-      // 1. Peta penomoran asli Word (word/numbering.xml)
       const numberingFormatMap = {};
       const numberingFile = zip.file('word/numbering.xml');
       if (numberingFile) {
@@ -775,7 +811,6 @@ D. 82`;
         });
       }
 
-      // 2. Pewarisan penomoran dari word/styles.xml
       const styleNumMap = {};
       const stylesFile = zip.file('word/styles.xml');
       if (stylesFile) {
@@ -794,7 +829,6 @@ D. 82`;
         });
       }
 
-      // 3. Relasi gambar (word/_rels/document.xml.rels)
       const relsMap = {};
       const relsFile = zip.file('word/_rels/document.xml.rels');
       if (relsFile) {
@@ -802,7 +836,9 @@ D. 82`;
         getDescendants(relsXml, 'Relationship').forEach((relEl) => {
           const id = getAttr(relEl, 'Id');
           const target = getAttr(relEl, 'Target');
-          if (id && target) relsMap[id] = target;
+          if (id && target) {
+            relsMap[id] = target;
+          }
         });
       }
 
@@ -835,7 +871,6 @@ D. 82`;
         return dataUrl;
       };
 
-      // 4. Ekstrak seluruh paragraf & tabel secara urut (atas->bawah, kiri->kanan)
       const rawBlocks = [];
 
       const extractParagraph = async (pEl) => {
@@ -859,9 +894,7 @@ D. 82`;
           }
         }
 
-        const numFmt = numId
-          ? numberingFormatMap[`${numId}:${ilvl}`] || (ilvl === '0' ? 'decimal' : 'lowerLetter')
-          : null;
+        const numFmt = numId ? numberingFormatMap[`${numId}:${ilvl}`] || (ilvl === '0' ? 'decimal' : 'lowerLetter') : null;
 
         const lines = [];
         let currentLine = {
@@ -931,7 +964,9 @@ D. 82`;
                 currentLine.text += '\t';
               } else if (cTag === 'br' || cTag === 'cr') {
                 const brType = getAttr(child, 'type');
-                if (brType !== 'page') flushLine();
+                if (brType !== 'page') {
+                  flushLine();
+                }
               } else if (cTag === 'drawing' || cTag === 'pict') {
                 const blips = getDescendants(child, 'blip');
                 for (const blip of blips) {
@@ -1031,7 +1066,6 @@ D. 82`;
         await walkBodyContainer(bodyEl);
       }
 
-      // 5. Susun blok menjadi daftar soal & pilihan
       const fullPlainText = rawBlocks.map((b) => b.text).join('\n');
       const bottomKeyMap = extractBottomAnswerKeyMap(fullPlainText);
 
@@ -1157,20 +1191,17 @@ D. 82`;
           continue;
         }
 
-        // Prioritas 1: Pilihan huruf asli Word (a., b., c., d.)
         if (isWordLetteredOption && currentQuestion) {
           addOptionBlockToQuestion(currentQuestion, rawText, styles);
           continue;
         }
 
-        // Prioritas 2: Daftar pernyataan bersarang Word
         if (isWordNestedStatement && currentQuestion && currentQuestion.options.length === 0) {
           if (images.length > 0) currentQuestion.images.push(...images);
           currentQuestion.text = `${currentQuestion.text}\n• ${text}`.trim();
           continue;
         }
 
-        // Prioritas 3: Penomoran angka utama Word (1., 2., 3.)
         if (isWordTopNumbered) {
           startNewQuestion(text, images);
           continue;
@@ -1318,40 +1349,6 @@ D. 82`;
     }
 
     // ========================================================================
-    // ERROR BOUNDARY PELINDUNG APLIKASI
-    // ========================================================================
-    class ErrorBoundary extends React.Component {
-      constructor(props) {
-        super(props);
-        this.state = { hasError: false };
-      }
-      static getDerivedStateFromError() {
-        return { hasError: true };
-      }
-      render() {
-        if (this.state.hasError) {
-          return (
-            <div className="min-h-screen flex items-center justify-center p-6 bg-slate-100">
-              <div className="bg-white rounded-2xl shadow-md border border-slate-200 p-6 max-w-sm text-center space-y-3">
-                <h2 className="font-bold text-slate-900 text-base">Terjadi Gangguan Tampilan</h2>
-                <p className="text-xs text-slate-600">
-                  Silakan muat ulang halaman ini untuk kembali menggunakan Aplikasi Latihan Soal PG.
-                </p>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
-                >
-                  Muat Ulang Halaman
-                </button>
-              </div>
-            </div>
-          );
-        }
-        return this.props.children;
-      }
-    }
-
-    // ========================================================================
     // KOMPONEN UTAMA APLIKASI
     // ========================================================================
     function App() {
@@ -1369,6 +1366,7 @@ D. 82`;
 
       // State Bantuan AI & Toast
       const [isAiSolving, setIsAiSolving] = useState(false);
+      const [hasUnsavedTextChanges, setHasUnsavedTextChanges] = useState(false);
       const [toast, setToast] = useState(null);
 
       // State Mode Kuiz Soal
@@ -1386,7 +1384,11 @@ D. 82`;
       const activePillRef = useRef(null);
       const questionScrollRef = useRef(null);
 
-      const theme = THEME_INDIGO;
+      const theme = THEMES.neon;
+      const answeredCount = Object.keys(userAnswers).length;
+      const missingKeyCount = questions.filter((q) => !q.correctKey).length;
+      const keyedCount = questions.length - missingKeyCount;
+      const isQuizReady = questions.length > 0 && missingKeyCount === 0 && !hasUnsavedTextChanges;
 
       const showToast = (message, type = 'success') => {
         setToast({ message, type });
@@ -1434,7 +1436,7 @@ D. 82`;
       }, [currentIndex, activeMode, isFinished]);
 
       // ----------------------------------------------------------------------
-      // HANDLER SETTING (UPLOAD, KONVERSI, AI, & SIMPAN LOKAL)
+      // HANDLER MODE SETTING
       // ----------------------------------------------------------------------
       const handleConvertText = () => {
         try {
@@ -1451,8 +1453,9 @@ D. 82`;
             images: questions[idx]?.images || []
           }));
           setQuestions(mergedWithImages);
+          setHasUnsavedTextChanges(false);
           showToast(
-            `Berhasil mengonversi ${mergedWithImages.length} soal menjadi kuis interaktif!`,
+            `Jawaban berhasil disimpan! (${mergedWithImages.length} soal diperbarui)`,
             'success'
           );
         } catch (err) {
@@ -1476,8 +1479,10 @@ D. 82`;
               setQuestions(parsed);
               setQuizTitle(file.name.replace(/\.[^/.]+$/, ''));
               setCurrentSavedId(null);
+              setHasUnsavedTextChanges(false);
               showToast(`File "${file.name}" berhasil dibaca (${parsed.length} soal).`, 'success');
             } else {
+              setHasUnsavedTextChanges(true);
               showToast('File terbaca, silakan sesuaikan format penomoran di kotak teks.', 'info');
             }
           } else if (ext === 'docx') {
@@ -1499,6 +1504,7 @@ D. 82`;
               setQuestions(parsed);
               setQuizTitle(file.name.replace(/\.[^/.]+$/, ''));
               setCurrentSavedId(null);
+              setHasUnsavedTextChanges(false);
               showToast(
                 imgCount > 0
                   ? `Dokumen Word berhasil dikonversi (${parsed.length} soal & ${imgCount} gambar)!`
@@ -1510,7 +1516,7 @@ D. 82`;
             }
           } else {
             showToast(
-              'Untuk file PDF, silakan copy-paste teks soalnya langsung ke kolom editor di bawah.',
+              'Format yang didukung adalah Word (.docx) dan .txt. Ubah file ke .docx dulu ya!',
               'info'
             );
           }
@@ -1532,25 +1538,26 @@ D. 82`;
         setIsAiSolving(true);
         setTimeout(() => {
           let filledCount = 0;
-          setQuestions((prev) =>
-            prev.map((q) => {
-              if (q.correctKey) return q;
-              const aiLabel = analyzeQuestionWithAI(q);
-              if (aiLabel) {
-                filledCount++;
-                return {
-                  ...q,
-                  correctKey: aiLabel,
-                  keySource: 'ai',
-                  keySourceDetail: 'Analisis AI (Dapat Dicek Guru)'
-                };
-              }
-              return q;
-            })
-          );
+          const updatedQuestions = questions.map((q) => {
+            if (q.correctKey) return q;
+            const aiLabel = analyzeQuestionWithAI(q);
+            if (aiLabel) {
+              filledCount++;
+              return {
+                ...q,
+                correctKey: aiLabel,
+                keySource: 'ai',
+                keySourceDetail: 'Analisis AI (Dapat Dicek Guru)'
+              };
+            }
+            return q;
+          });
+          setQuestions(updatedQuestions);
+          setRawText(formatQuestionsToText(updatedQuestions));
+          setHasUnsavedTextChanges(false);
           setIsAiSolving(false);
           showToast(
-            `AI berhasil menganalisis & mengisi ${filledCount} kunci jawaban yang kosong!`,
+            `AI berhasil melengkapi ${filledCount} kunci jawaban! Tombol Mulai sekarang sudah terbuka.`,
             'success'
           );
         }, 650);
@@ -1559,6 +1566,20 @@ D. 82`;
       const handleStartStudentPreview = () => {
         if (questions.length === 0) {
           showToast('Belum ada soal yang siap ditampilkan. Konversi soal terlebih dahulu.', 'error');
+          return;
+        }
+        if (hasUnsavedTextChanges) {
+          showToast(
+            'Ada perubahan manual di kotak soal. Tekan tombol "Simpan Jawaban" dulu ya!',
+            'error'
+          );
+          return;
+        }
+        if (missingKeyCount > 0) {
+          showToast(
+            `Lengkapi kunci jawaban dulu ya! Masih ada ${missingKeyCount} soal yang belum berkunci.`,
+            'error'
+          );
           return;
         }
         setCurrentIndex(0);
@@ -1573,6 +1594,20 @@ D. 82`;
       const handleSaveCurrentQuiz = async () => {
         if (questions.length === 0) {
           showToast('Belum ada soal yang bisa disimpan.', 'error');
+          return;
+        }
+        if (hasUnsavedTextChanges) {
+          showToast(
+            'Ada perubahan manual di kotak soal. Tekan tombol "Simpan Jawaban" dulu ya!',
+            'error'
+          );
+          return;
+        }
+        if (missingKeyCount > 0) {
+          showToast(
+            `Lengkapi kunci jawaban dulu ya! Masih ada ${missingKeyCount} soal yang belum berkunci.`,
+            'error'
+          );
           return;
         }
 
@@ -1600,7 +1635,10 @@ D. 82`;
           setCurrentSavedId(recordId);
           showToast(`"${cleanTitle}" tersimpan di HP ini!`, 'success');
         } catch (err) {
-          showToast('Gagal menyimpan ke memori browser. Pastikan tidak memakai mode Penyamaran/Incognito.', 'error');
+          showToast(
+            'Gagal menyimpan ke memori browser. Pastikan tidak memakai mode Penyamaran/Incognito.',
+            'error'
+          );
         } finally {
           setIsSavingQuiz(false);
         }
@@ -1614,12 +1652,23 @@ D. 82`;
             return;
           }
 
+          const loadedQuestions = record.questions || [];
+          const loadedMissing = loadedQuestions.filter((q) => !q.correctKey).length;
+
           setQuizTitle(record.title || 'Latihan Soal');
-          setRawText(record.rawText || formatQuestionsToText(record.questions || []));
-          setQuestions(record.questions || []);
+          setRawText(record.rawText || formatQuestionsToText(loadedQuestions));
+          setQuestions(loadedQuestions);
           setCurrentSavedId(record.id);
+          setHasUnsavedTextChanges(false);
 
           if (startImmediately) {
+            if (loadedMissing > 0) {
+              showToast(
+                `Soal "${record.title}" masih memiliki ${loadedMissing} nomor tanpa kunci. Lengkapi dulu ya!`,
+                'info'
+              );
+              return;
+            }
             setCurrentIndex(0);
             setVisitedIndices(new Set([0]));
             setUserAnswers({});
@@ -1651,7 +1700,7 @@ D. 82`;
       };
 
       // ----------------------------------------------------------------------
-      // HANDLER MODE KUIZ SOAL
+      // HANDLER MODE KUIZ SOAL (SISWA)
       // ----------------------------------------------------------------------
       const handleSelectAnswer = (questionId, label) => {
         setUserAnswers((prev) => ({ ...prev, [questionId]: label }));
@@ -1722,21 +1771,21 @@ D. 82`;
         return { correct, wrong, unanswered, score, sourceCounts };
       };
 
-      const answeredCount = Object.keys(userAnswers).length;
-      const missingKeyCount = questions.filter((q) => !q.correctKey).length;
-
+      // ----------------------------------------------------------------------
+      // RENDER TAMPILAN UTAMA
+      // ----------------------------------------------------------------------
       return (
         <div className="min-h-screen neon-bg text-slate-800 font-sans selection:bg-cyan-100 selection:text-indigo-900">
           {/* Notifikasi Toast */}
           {toast && (
-            <div className="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-50 sm:max-w-sm animate-bounce">
+            <div className="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-50 sm:max-w-sm">
               <div
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium ${
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium backdrop-blur-md ${
                   toast.type === 'error'
-                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    ? 'bg-rose-50/95 border-rose-300 text-rose-800'
                     : toast.type === 'info'
-                    ? 'bg-blue-50 border-blue-200 text-blue-800'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    ? 'bg-cyan-50/95 border-cyan-300 text-cyan-900'
+                    : 'bg-emerald-50/95 border-emerald-300 text-emerald-800'
                 }`}
               >
                 {toast.type === 'error' ? (
@@ -1749,34 +1798,34 @@ D. 82`;
             </div>
           )}
 
-          {/* Navbar Utama (tersembunyi otomatis di HP saat Mode Kuiz Soal) */}
+          {/* Header Navigasi Utama */}
           <header
-            className={`sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-cyan-200/80 shadow-[0_4px_20px_-6px_rgba(6,182,212,0.18)] ${
+            className={`sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-indigo-200/70 shadow-[0_2px_16px_-4px_rgba(6,182,212,0.18)] ${
               activeMode === 'student' ? 'hidden sm:block' : ''
             }`}
           >
             <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center justify-center sm:justify-start gap-2.5 w-full sm:w-auto">
-                <div className={`p-2 rounded-xl bg-gradient-to-br ${theme.gradient} text-white shadow-[0_0_14px_rgba(6,182,212,0.45)] shrink-0`}>
+                <div className={`p-2 rounded-xl bg-gradient-to-br ${theme.gradient} text-white shadow-[0_0_14px_rgba(99,102,241,0.45)]`}>
                   <Wand2 className="w-5 h-5" />
                 </div>
-                <div className="text-left">
-                  <h1 className="font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 via-indigo-600 to-fuchsia-600 leading-tight text-base sm:text-lg">
+                <div>
+                  <h1 className="font-extrabold text-slate-900 leading-tight text-base sm:text-lg">
                     Aplikasi Latihan Soal PG
                   </h1>
-                  <p className="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug">
+                  <p className="text-[11px] sm:text-xs text-slate-700">
                     Special app To : Devina, Farrel, Kiano. Semangat Belajarnya
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex items-center w-full sm:w-auto bg-white/90 p-1 rounded-xl border border-indigo-200/80 shadow-[0_2px_12px_-3px_rgba(99,102,241,0.22)] gap-1 sm:gap-1">
+              <div className="grid grid-cols-2 sm:flex items-center w-full sm:w-auto bg-slate-100/90 p-1 rounded-xl border border-indigo-200/70 gap-1 sm:gap-1">
                 <button
                   onClick={() => setActiveMode('studio')}
                   className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     activeMode === 'studio'
                       ? 'neon-btn-primary text-white'
-                      : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/60'
+                      : 'text-slate-600 hover:text-indigo-700'
                   }`}
                 >
                   <FileText className="w-4 h-4 shrink-0" />
@@ -1787,16 +1836,24 @@ D. 82`;
                   className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     activeMode === 'student'
                       ? 'neon-btn-primary text-white'
-                      : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/60'
+                      : isQuizReady
+                      ? 'text-slate-600 hover:text-indigo-700'
+                      : 'text-slate-400 cursor-not-allowed'
                   }`}
                 >
-                  <Smartphone className="w-4 h-4 shrink-0" />
+                  {!isQuizReady ? (
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                  )}
                   <span className="truncate">2. Mode Kuiz Soal</span>
                   <span
                     className={`text-[11px] sm:text-xs px-1.5 py-0.5 rounded-full shrink-0 font-bold ${
                       activeMode === 'student'
                         ? 'bg-white/25 text-white'
-                        : 'bg-cyan-100 text-indigo-700'
+                        : isQuizReady
+                        ? theme.badge
+                        : 'bg-slate-200 text-slate-500'
                     }`}
                   >
                     {questions.length}
@@ -1807,17 +1864,17 @@ D. 82`;
           </header>
 
           {/* ================================================================
-              MODE 1: SETTING (BANK SOAL LOKAL, UPLOAD, & KONVERSI)
+              MODE 1: SETTING (BANK SOAL LOKAL, UPLOAD, & KONTROL KUNCI)
           ================================================================ */}
           {activeMode === 'studio' && (
             <main className="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-4 sm:space-y-5">
-              {/* Daftar Soal Tersimpan di HP */}
+              {/* Kartu Bank Soal Tersimpan di HP */}
               {savedQuizzes.length > 0 && (
                 <div className="neon-card rounded-2xl p-4 sm:p-5 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
-                        <HardDrive className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <HardDrive className="w-4 h-4 text-cyan-600 shrink-0" />
                         Soal Tersimpan di HP Ini ({savedQuizzes.length})
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -1841,8 +1898,8 @@ D. 82`;
                           key={item.id}
                           className={`p-3.5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                             isActive
-                              ? 'bg-gradient-to-r from-cyan-50/80 to-indigo-50/80 border-cyan-400 shadow-[0_2px_12px_-3px_rgba(6,182,212,0.28)]'
-                              : 'bg-white/90 border-indigo-200/60 hover:border-cyan-400/80'
+                              ? 'bg-cyan-50/60 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.18)]'
+                              : 'bg-white border-indigo-100 hover:border-cyan-300'
                           }`}
                         >
                           <div className="min-w-0">
@@ -1851,7 +1908,7 @@ D. 82`;
                                 {item.title}
                               </p>
                               {isActive && (
-                                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-indigo-700">
                                   Aktif
                                 </span>
                               )}
@@ -1890,7 +1947,7 @@ D. 82`;
                               <>
                                 <button
                                   onClick={() => handleLoadSavedQuiz(item.id, true)}
-                                  className={`flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-2 rounded-lg text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 ${theme.primary}`}
+                                  className={`flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-2 rounded-lg text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${theme.primary}`}
                                 >
                                   <Play className="w-3.5 h-3.5 fill-current" />
                                   <span>Kerjakan</span>
@@ -1898,14 +1955,14 @@ D. 82`;
                                 <button
                                   onClick={() => handleLoadSavedQuiz(item.id, false)}
                                   title="Muat ke Editor"
-                                  className="p-2.5 sm:p-2 rounded-lg neon-btn-outline transition-all"
+                                  className="p-2.5 sm:p-2 rounded-lg bg-white border border-indigo-200 text-indigo-600 hover:bg-cyan-50 transition-all"
                                 >
                                   <Edit3 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => setConfirmDeleteId(item.id)}
                                   title="Hapus dari HP"
-                                  className="p-2.5 sm:p-2 rounded-lg bg-white border border-rose-200 text-rose-500 hover:text-rose-600 hover:border-rose-400 hover:shadow-[0_0_10px_rgba(244,63,94,0.25)] transition-all"
+                                  className="p-2.5 sm:p-2 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-rose-600 hover:border-rose-300 transition-all"
                                 >
                                   <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                 </button>
@@ -1919,7 +1976,7 @@ D. 82`;
                 </div>
               )}
 
-              {/* Kartu Upload & Input Soal */}
+              {/* Kartu Upload & Edit Soal PG */}
               <div className="neon-card rounded-2xl p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
@@ -1932,6 +1989,7 @@ D. 82`;
                       setQuestions(parseQuizText(SAMPLE_QUIZ_TEXT));
                       setQuizTitle('Latihan Soal Pengetahuan Umum');
                       setCurrentSavedId(null);
+                      setHasUnsavedTextChanges(false);
                       showToast('Contoh soal berhasil dimuat!', 'success');
                     }}
                     className="text-xs font-semibold text-indigo-600 hover:text-fuchsia-600 hover:underline shrink-0"
@@ -1940,6 +1998,7 @@ D. 82`;
                   </button>
                 </div>
 
+                {/* Area Upload Dokumen */}
                 <div
                   onClick={() => fileInputRef.current?.click()}
                   className="neon-upload transition-all rounded-xl p-5 text-center cursor-pointer group"
@@ -1947,121 +2006,206 @@ D. 82`;
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".docx,.txt,.md,.pdf"
+                    accept=".docx,.txt,.md"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-500 to-indigo-600 text-white shadow-[0_0_14px_rgba(6,182,212,0.45)] flex items-center justify-center mx-auto mb-2.5 group-hover:scale-105 transition-transform">
+                  <div className="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-500 to-indigo-600 text-white shadow-[0_0_16px_rgba(6,182,212,0.4)] flex items-center justify-center mx-auto mb-2.5 group-hover:scale-105 transition-transform">
                     <Upload className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-semibold text-slate-800">
-                    {isParsingFile ? 'Membaca dokumen...' : 'Klik untuk unggah file Word (.docx) atau .txt'}
+                    {isParsingFile
+                      ? 'Membaca dokumen...'
+                      : 'Klik untuk unggah file Word (.docx) atau .txt'}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
                     Otomatis baca gambar, format berbeda (Bold/Miring/Silang), & daftar kunci
                   </p>
                 </div>
 
+                {/* Input Judul Kuis */}
                 <div>
-                  <label className="block text-xs font-bold text-indigo-700 uppercase tracking-wider mb-1.5">
-                    Judul Kuis / Latihan
+                  <label className="block text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1.5">
+                    Nama File Soal
                   </label>
                   <input
                     type="text"
                     value={quizTitle}
                     onChange={(e) => setQuizTitle(e.target.value)}
                     placeholder="Contoh: UTS IPA Kelas 8"
-                    className="w-full px-3.5 py-2.5 rounded-xl neon-input bg-white text-sm text-slate-900"
+                    className="neon-input w-full px-3.5 py-2.5 rounded-xl text-sm bg-white"
                   />
                 </div>
 
+                {/* Textarea Teks Mentah */}
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
-                    <label className="text-xs font-bold text-indigo-700 uppercase tracking-wider">
-                      Teks Soal Mentah
+                    <label className="text-xs font-semibold text-indigo-700 uppercase tracking-wider">
+                      SOAL & JAWABAN (LENGKAPI KUNCI JAWABAN)
                     </label>
                     <span className="text-[11px] text-slate-500">
-                      Tips: Tandai kunci dengan <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">*</code> atau <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">Jawaban: A</code>
+                      Tips: Tandai kunci dengan{' '}
+                      <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">
+                        *
+                      </code>{' '}
+                      atau{' '}
+                      <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">
+                        Jawaban: A
+                      </code>
                     </span>
                   </div>
                   <textarea
                     rows={10}
                     value={rawText}
-                    onChange={(e) => setRawText(e.target.value)}
+                    onChange={(e) => {
+                      setRawText(e.target.value);
+                      setHasUnsavedTextChanges(true);
+                    }}
                     placeholder="Tempel soal Pilihan Ganda di sini..."
-                    className="w-full p-3.5 rounded-xl neon-input text-xs font-mono leading-relaxed bg-white/95 text-slate-800"
+                    className="neon-input w-full p-3.5 rounded-xl text-xs font-mono leading-relaxed bg-white"
                   />
                 </div>
 
+                {/* Tombol Simpan Jawaban (Hanya menyala jika ada editan manual di kotak teks) */}
                 <button
                   onClick={handleConvertText}
-                  className={`w-full py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${theme.primary}`}
+                  disabled={!hasUnsavedTextChanges}
+                  className={`w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-all ${
+                    hasUnsavedTextChanges
+                      ? `text-white active:scale-[0.98] ${theme.primary}`
+                      : 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed'
+                  }`}
                 >
-                  <Sparkles className="w-4 h-4" />
-                  Konversi Teks Jadi Kuis
+                  <Save className="w-4 h-4" />
+                  <span>
+                    {hasUnsavedTextChanges
+                      ? 'Simpan Jawaban (Ada Perubahan Manual)'
+                      : 'Simpan Jawaban'}
+                  </span>
                 </button>
               </div>
 
-              {/* Kartu Ringkasan Kuis & Tombol Simpan / Mulai */}
+              {/* Kartu Status Kunci, Bantuan AI, & Tombol Simpan / Mulai */}
               <div className="neon-card rounded-2xl p-4 sm:p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-                  <div className="text-center sm:text-left">
-                    <h2 className="font-bold text-slate-900 flex items-center justify-center sm:justify-start gap-2 text-sm sm:text-base">
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm sm:text-base">
                       <BookOpen className="w-4 h-4 text-cyan-600 shrink-0" />
-                      Kuis Siap Dikerjakan ({questions.length} Soal)
+                      Status Kuis ({questions.length} Soal)
                     </h2>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {questions.length > 0
-                        ? 'Simpan ke HP agar bisa dikerjakan ulang kapan saja tanpa unggah lagi.'
-                        : 'Unggah dokumen atau konversi teks soal di atas terlebih dahulu.'}
-                    </p>
+
+                    {questions.length > 0 && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                          hasUnsavedTextChanges
+                            ? 'bg-amber-50 text-amber-800 border-amber-300'
+                            : isQuizReady
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                            : 'bg-rose-50 text-rose-700 border-rose-300'
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            hasUnsavedTextChanges
+                              ? 'bg-amber-500'
+                              : isQuizReady
+                              ? 'bg-emerald-500'
+                              : 'bg-rose-500'
+                          }`}
+                        />
+                        {hasUnsavedTextChanges
+                          ? 'Tekan Simpan Jawaban Dulu'
+                          : isQuizReady
+                          ? `Kunci: ${keyedCount}/${questions.length} (Siap!)`
+                          : `Kunci: ${keyedCount}/${questions.length} (Belum Lengkap)`}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <button
-                      onClick={handleSaveCurrentQuiz}
-                      disabled={isSavingQuiz || questions.length === 0}
-                      className="w-full sm:w-auto justify-center px-3 sm:px-3.5 py-3 sm:py-2.5 rounded-xl neon-btn-outline text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        {isSavingQuiz
-                          ? 'Menyimpan...'
-                          : currentSavedId
-                          ? 'Perbarui di HP'
-                          : 'Simpan ke HP'}
-                      </span>
-                    </button>
-                    <button
-                      onClick={handleStartStudentPreview}
-                      className={`w-full sm:w-auto justify-center px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 ${theme.primary}`}
-                    >
-                      <span className="truncate">Mulai Kerjakan Soal</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </button>
-                  </div>
+                  <p className="text-xs text-slate-500">
+                    {questions.length === 0
+                      ? 'Unggah dokumen atau tempel teks soal di atas terlebih dahulu.'
+                      : hasUnsavedTextChanges
+                      ? 'Kamu baru mengedit teks/kunci manual. Klik tombol "Simpan Jawaban" di atas dulu sebelum menyimpan atau mulai.'
+                      : isQuizReady
+                      ? 'Semua kunci jawaban sudah lengkap! Simpan ke HP atau langsung kerjakan.'
+                      : 'Tombol Simpan & Mulai terkunci sementara sampai semua soal memiliki kunci jawaban.'}
+                  </p>
                 </div>
 
+                {/* Ide 2: Kotak Fokus Utama Bantuan AI (Muncul menonjol jika kunci belum lengkap) */}
                 {missingKeyCount > 0 && (
-                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-amber-50 to-pink-50 border border-amber-300/80 shadow-[0_2px_14px_-3px_rgba(245,158,11,0.22)] text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
+                  <div className="p-4 rounded-xl bg-gradient-to-r from-amber-50 via-orange-50 to-pink-50 border-2 border-amber-300/90 shadow-[0_4px_16px_-4px_rgba(245,158,11,0.28)] space-y-3">
+                    <div className="flex items-start gap-2.5 text-amber-950 text-xs">
                       <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
                       <span>
-                        Ada <strong>{missingKeyCount} soal</strong> belum punya kunci jawaban. Gunakan bantuan AI untuk mengisinya otomatis.
+                        Masih ada <strong>{missingKeyCount} soal</strong> belum punya kunci jawaban.
+                        Klik tombol di bawah untuk melengkapi otomatis pakai AI, atau tandai manual
+                        dengan <code className="bg-white/80 px-1 rounded font-bold">*</code> lalu
+                        tekan <strong>Simpan Jawaban</strong>.
                       </span>
                     </div>
                     <button
                       onClick={handleAiFillMissingKeys}
                       disabled={isAiSolving}
-                      className="w-full sm:w-auto shrink-0 px-3.5 py-2.5 sm:py-2 rounded-lg neon-btn-ai text-white font-semibold flex items-center justify-center gap-1.5 transition-all active:scale-95 disabled:opacity-60"
+                      className="w-full py-3 rounded-xl neon-btn-ai text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-60"
                     >
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <Sparkles className="w-4 h-4 shrink-0" />
                       <span>
-                        {isAiSolving ? 'Menganalisis...' : `Bantu Jawab pakai AI (${missingKeyCount})`}
+                        {isAiSolving
+                          ? 'AI Sedang Menganalisis Soal...'
+                          : `Bantu Jawab pakai AI (${missingKeyCount} Soal Kosong)`}
                       </span>
                     </button>
                   </div>
                 )}
+
+                {/* Baris Tombol Simpan ke HP & Mulai Kerjakan Soal */}
+                <div className="grid grid-cols-2 sm:flex sm:justify-end items-center gap-2 w-full">
+                  <button
+                    onClick={handleSaveCurrentQuiz}
+                    disabled={isSavingQuiz || !isQuizReady}
+                    title={
+                      !isQuizReady
+                        ? 'Lengkapi dan simpan kunci jawaban terlebih dahulu'
+                        : 'Simpan kuis ke memori HP'
+                    }
+                    className={`w-full sm:w-auto justify-center px-3 sm:px-3.5 py-3 sm:py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                      isQuizReady && !isSavingQuiz
+                        ? 'neon-btn-outline active:scale-95'
+                        : 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
+                    }`}
+                  >
+                    {!isQuizReady ? (
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {isSavingQuiz
+                        ? 'Menyimpan...'
+                        : currentSavedId
+                        ? 'Perbarui di HP'
+                        : 'Simpan ke HP'}
+                    </span>
+                  </button>
+                  <button
+                    onClick={handleStartStudentPreview}
+                    disabled={!isQuizReady}
+                    title={!isQuizReady ? 'Lengkapi kunci jawaban terlebih dahulu' : 'Mulai kerjakan soal'}
+                    className={`w-full sm:w-auto justify-center px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                      isQuizReady
+                        ? `text-white active:scale-95 ${theme.primary}`
+                        : 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
+                    }`}
+                  >
+                    {!isQuizReady && <Lock className="w-3.5 h-3.5 shrink-0" />}
+                    <span className="truncate">
+                      {isQuizReady ? 'Mulai Kerjakan Soal' : 'Mulai Terkunci'}
+                    </span>
+                    {isQuizReady && <ArrowRight className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                </div>
               </div>
             </main>
           )}
