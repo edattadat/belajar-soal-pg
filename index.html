@@ -599,18 +599,18 @@
 
     const SAMPLE_QUIZ_TEXT = `1. Planet terbesar di tata surya kita adalah...
 A. Mars
-*B. Jupiter
+B. Jupiter*
 C. Saturnus
 D. Neptunus
 
 2. Proses pembuatan makanan pada tumbuhan hijau dengan bantuan cahaya matahari disebut...
 A. Respirasi
 B. Evaporasi
-*C. Fotosintesis
+C. Fotosintesis*
 D. Fermentasi
 
 3. Ibu kota Provinsi Jawa Barat adalah...
-*A. Bandung
+A. Bandung*
 B. Semarang
 C. Surabaya
 D. Serang
@@ -618,7 +618,7 @@ D. Serang
 4. Hasil dari 15 x 4 + 12 adalah...
 A. 62
 B. 68
-*C. 72
+C. 72*
 D. 82`;
 
     // ========================================================================
@@ -645,36 +645,54 @@ D. 82`;
       return [cleaned];
     }
 
-    function extractOptionMeta(rawPart, fallbackIndex) {
+    function extractOptionMeta(rawPart, fallbackIndex, isFromUpload = false) {
       const labels = ['A', 'B', 'C', 'D', 'E'];
       let text = rawPart.replace(/\u00a0/g, ' ').trim();
       let isCorrect = false;
       let clue = null;
 
-      if (text.startsWith('*')) {
-        isCorrect = true;
-        clue = 'Tanda Bintang (*)';
-        text = text.slice(1).trim();
-      }
+      if (isFromUpload) {
+        // Mode Upload: deteksi fleksibel berbagai tanda kunci yang berbeda dari opsi lain
+        if (/^\*+/.test(text)) {
+          isCorrect = true;
+          clue = 'Tanda Bintang (*) di Depan';
+          text = text.replace(/^\*+\s*/, '').trim();
+        }
 
-      if (/^(?:\[x\]|\(x\)|✓|✔)\s*/i.test(text)) {
-        isCorrect = true;
-        clue = 'Tanda Silang/Centang';
-        text = text.replace(/^(?:\[x\]|\(x\)|✓|✔)\s*/i, '').trim();
-      }
+        if (/^(?:\[x\]|\(x\)|\[v\]|\(v\)|✓|✔|•|●|->|=>|x\s+(?=[A-Ea-e][\.\)]))\s*/i.test(text)) {
+          isCorrect = true;
+          clue = 'Tanda Khusus/Silang/Poin';
+          text = text
+            .replace(/^(?:\[x\]|\(x\)|\[v\]|\(v\)|✓|✔|•|●|->|=>|x\s+(?=[A-Ea-e][\.\)]))\s*/i, '')
+            .trim();
+        }
 
-      text = text.replace(/^[A-Ea-e][\.\)]\s*/, '').trim();
+        text = text.replace(/^[A-Ea-e][\.\)]\s*/, '').trim();
 
-      if (text.endsWith('*')) {
-        isCorrect = true;
-        clue = 'Tanda Bintang (*)';
-        text = text.slice(0, -1).trim();
-      }
+        // Cek penanda bintang di akhir (boleh tanpa spasi, 1 spasi, atau banyak spasi)
+        if (/\s*\*+\s*$/.test(text)) {
+          isCorrect = true;
+          clue = 'Tanda Bintang (*) di Akhir';
+          text = text.replace(/\s*\*+\s*$/, '').trim();
+        }
 
-      if (/\s*(?:\[x\]|\(x\)|✓|✔|\(benar\)|\[benar\])$/i.test(text)) {
-        isCorrect = true;
-        clue = 'Tanda Silang/Centang';
-        text = text.replace(/\s*(?:\[x\]|\(x\)|✓|✔|\(benar\)|\[benar\])$/i, '').trim();
+        if (/\s*(?:\[x\]|\(x\)|\[v\]|\(v\)|✓|✔|\(benar\)|\[benar\]|\(kunci\)|\[kunci\])$/i.test(text)) {
+          isCorrect = true;
+          clue = 'Tanda Silang/Centang/Benar';
+          text = text
+            .replace(/\s*(?:\[x\]|\(x\)|\[v\]|\(v\)|✓|✔|\(benar\)|\[benar\]|\(kunci\)|\[kunci\])$/i, '')
+            .trim();
+        }
+      } else {
+        // Mode Editor Manual: hanya membaca tanda bintang (*) di akhir teks jawaban
+        // Mendukung tanpa spasi (B. Jupiter*), 1 spasi (B. Jupiter *), maupun banyak spasi (B. Jupiter     *)
+        text = text.replace(/^[A-Ea-e][\.\)]\s*/, '').trim();
+
+        if (/\s*\*+\s*$/.test(text)) {
+          isCorrect = true;
+          clue = 'Tanda Bintang (*) di Akhir';
+          text = text.replace(/\s*\*+\s*$/, '').trim();
+        }
       }
 
       text = text.replace(/\s+\.$/, '').trim();
@@ -695,7 +713,8 @@ D. 82`;
         { key: 'italic', detail: 'Teks Miring (Italic) Berbeda' },
         { key: 'underline', detail: 'Garis Bawah Berbeda' },
         { key: 'strike', detail: 'Coretan/Silang Berbeda' },
-        { key: 'highlight', detail: 'Warna/Stabilo Berbeda' }
+        { key: 'highlight', detail: 'Warna/Stabilo Berbeda' },
+        { key: 'color', detail: 'Warna Teks Berbeda' }
       ];
 
       for (const check of styleChecks) {
@@ -810,17 +829,17 @@ D. 82`;
       return questionsList
         .map((q, idx) => {
           const opts = q.options
-            .map((opt) => `${q.correctKey === opt.label ? '*' : ''}${opt.label}. ${opt.text}`)
+            .map((opt) => `${opt.label}. ${opt.text}${q.correctKey === opt.label ? '*' : ''}`)
             .join('\n');
           return `${idx + 1}. ${q.text}\n${opts}`;
         })
         .join('\n\n');
     }
 
-    function parseQuizText(rawText) {
+    function parseQuizText(rawText, { isFromUpload = false } = {}) {
       if (!rawText || !rawText.trim()) return [];
 
-      const bottomKeyMap = extractBottomAnswerKeyMap(rawText);
+      const bottomKeyMap = isFromUpload ? extractBottomAnswerKeyMap(rawText) : {};
 
       const lines = rawText
         .replace(/\r\n/g, '\n')
@@ -832,31 +851,35 @@ D. 82`;
       let currentQuestion = null;
 
       const questionRegex = /^(?:soal\s*)?(\d+)[\.\)\:]\s*(.+)$/i;
-      const optionRegex = /^(\*)?\s*([A-Ea-e])[\.\)]\s*(.+)$/;
+      const optionRegex = isFromUpload
+        ? /^(\*+|\[x\]|\(x\)|✓|✔|•|●|->|=>)?\s*([A-Ea-e])[\.\)]\s*(.+)$/i
+        : /^([A-Ea-e])[\.\)]\s*(.+)$/;
       const answerKeyRegex = /^(?:kunci\s*jawaban|jawaban|kunci|ans)\s*[\:\=\-]?\s*([A-Ea-e])\b/i;
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
 
-        const ansMatch = line.match(answerKeyRegex);
-        if (ansMatch && currentQuestion) {
-          currentQuestion.correctKey = ansMatch[1].toUpperCase();
-          currentQuestion.keySource = 'auto-format';
-          currentQuestion.keySourceDetail = 'Baris "Jawaban:" di Soal';
-          continue;
+        if (isFromUpload) {
+          const ansMatch = line.match(answerKeyRegex);
+          if (ansMatch && currentQuestion) {
+            currentQuestion.correctKey = ansMatch[1].toUpperCase();
+            currentQuestion.keySource = 'auto-format';
+            currentQuestion.keySourceDetail = 'Baris "Jawaban:" di Dokumen';
+            continue;
+          }
         }
 
         if (currentQuestion) {
           const inlineParts = splitInlineOptions(line);
           if (inlineParts.length >= 2) {
             inlineParts.forEach((part) => {
-              const meta = extractOptionMeta(part, currentQuestion.options.length);
+              const meta = extractOptionMeta(part, currentQuestion.options.length, isFromUpload);
               if (meta.text.length > 0 && currentQuestion.options.length < 5) {
                 currentQuestion.options.push({ label: meta.label, text: meta.text });
                 if (meta.isCorrect) {
                   currentQuestion.correctKey = meta.label;
                   currentQuestion.keySource = 'auto-format';
-                  currentQuestion.keySourceDetail = meta.clue || 'Tanda Khusus di Soal';
+                  currentQuestion.keySourceDetail = meta.clue || 'Tanda Bintang (*) di Akhir';
                 }
               }
             });
@@ -866,13 +889,13 @@ D. 82`;
 
         const optMatch = line.match(optionRegex);
         if (optMatch && currentQuestion) {
-          const meta = extractOptionMeta(line, currentQuestion.options.length);
-          const label = optMatch[2].toUpperCase();
+          const meta = extractOptionMeta(line, currentQuestion.options.length, isFromUpload);
+          const label = (isFromUpload ? optMatch[2] : optMatch[1]).toUpperCase();
           currentQuestion.options.push({ label, text: meta.text });
           if (meta.isCorrect) {
             currentQuestion.correctKey = label;
             currentQuestion.keySource = 'auto-format';
-            currentQuestion.keySourceDetail = meta.clue || 'Tanda Khusus di Soal';
+            currentQuestion.keySourceDetail = meta.clue || 'Tanda Bintang (*) di Akhir';
           }
           continue;
         }
@@ -1092,7 +1115,7 @@ D. 82`;
         let currentLine = {
           text: '',
           images: [],
-          styles: { bold: false, italic: false, underline: false, strike: false, highlight: false }
+          styles: { bold: false, italic: false, underline: false, strike: false, highlight: false, color: false }
         };
 
         const flushLine = () => {
@@ -1109,7 +1132,7 @@ D. 82`;
           currentLine = {
             text: '',
             images: [],
-            styles: { bold: false, italic: false, underline: false, strike: false, highlight: false }
+            styles: { bold: false, italic: false, underline: false, strike: false, highlight: false, color: false }
           };
         };
 
@@ -1136,6 +1159,13 @@ D. 82`;
             const runHighlight =
               isFlagOn(getDirectChild(rPr, 'highlight')) ||
               Boolean(shdFill && shdFill.toLowerCase() !== 'auto' && shdFill.toLowerCase() !== 'ffffff');
+            const colorVal = getAttr(getDirectChild(rPr, 'color'), 'val');
+            const runColor = Boolean(
+              colorVal &&
+                colorVal.toLowerCase() !== 'auto' &&
+                colorVal.toLowerCase() !== '000000' &&
+                colorVal.toLowerCase() !== '111111'
+            );
 
             for (let i = 0; i < node.childNodes.length; i++) {
               const child = node.childNodes[i];
@@ -1150,6 +1180,7 @@ D. 82`;
                   if (runUnderline) currentLine.styles.underline = true;
                   if (runStrike) currentLine.styles.strike = true;
                   if (runHighlight) currentLine.styles.highlight = true;
+                  if (runColor) currentLine.styles.color = true;
                 }
                 currentLine.text += txt;
               } else if (cTag === 'tab') {
@@ -1326,7 +1357,7 @@ D. 82`;
         if (!q._styledOptions) q._styledOptions = [];
         const splitParts = splitInlineOptions(textWithTabs);
         splitParts.forEach((part) => {
-          const meta = extractOptionMeta(part, q.options.length);
+          const meta = extractOptionMeta(part, q.options.length, true);
           if (meta.text.length > 0 && q.options.length < 5) {
             q.options.push({ label: meta.label, text: meta.text });
             q._styledOptions.push({
@@ -1674,15 +1705,16 @@ D. 82`;
         try {
           if (ext === 'txt' || ext === 'md') {
             const text = await file.text();
-            setRawText(text);
-            const parsed = parseQuizText(text);
+            const parsed = parseQuizText(text, { isFromUpload: true });
             if (parsed.length > 0) {
+              setRawText(formatQuestionsToText(parsed));
               setQuestions(parsed);
               setQuizTitle(file.name.replace(/\.[^/.]+$/, ''));
               setCurrentSavedId(null);
               setHasUnsavedTextChanges(false);
               showToast(`File "${file.name}" berhasil dibaca (${parsed.length} soal).`, 'success');
             } else {
+              setRawText(text);
               setHasUnsavedTextChanges(true);
               showToast('File terbaca, silakan sesuaikan format penomoran di kotak teks.', 'info');
             }
@@ -2025,11 +2057,13 @@ D. 82`;
                   <Wand2 className="w-5 h-5" />
                 </div>
                 <div>
-                 <h1 className="font-extrabold text-slate-950 leading-tight text-[17px] sm:text-[18px]">
-                    Aplikasi Latihan Soal Khusus PG
+                  <h1 className="font-extrabold text-slate-950 leading-tight text-[16px] sm:text-[18px]">
+                    Aplikasi Latihan Soal PG
                   </h1>
-                  <p className="text-[11px] sm:text-sm text-slate-600">
-                    <strong className="font-extrabold text-sm">Special app to : Devina, Farrel, Kiano. Semangat belajarnya..</strong>
+                  <p className="text-[11px] sm:text-base text-slate-700">
+                    <strong className="font-extrabold text-[16px]">
+                      Special app To : Devina, Farrel, Kiano. Semangat Belajarnya
+                    </strong>
                   </p>
                 </div>
               </div>
@@ -2221,11 +2255,11 @@ D. 82`;
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".docx,.txt,.md"
+                    accept=".docx,.txt,.md,.pdf"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-500 to-indigo-600 text-white shadow-[0_0_16px_rgba(6,182,212,0.4)] flex items-center justify-center mx-auto mb-2.5 group-hover:scale-105 transition-transform">
+                  <div className="w-11 h-11 rounded-full bg-white text-cyan-600 border border-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.2)] flex items-center justify-center mx-auto mb-2.5 group-hover:scale-105 transition-transform">
                     <Upload className="w-5 h-5" />
                   </div>
                   <p className="text-sm font-semibold text-slate-800">
@@ -2234,11 +2268,11 @@ D. 82`;
                       : 'Klik untuk unggah file Word (.docx) atau .txt'}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Otomatis baca gambar, format berbeda (Bold/Miring/Silang), & daftar kunci
+                    Otomatis baca gambar, format berbeda (Bold/Miring/Silang/Warna), &amp; daftar kunci
                   </p>
                 </div>
 
-                {/* Input Judul Kuis */}
+                {/* Input Judul Kuis (Nonaktif / Hanya Baca) */}
                 <div>
                   <label className="block text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1.5">
                     Nama File Soal
@@ -2246,26 +2280,23 @@ D. 82`;
                   <input
                     type="text"
                     value={quizTitle}
-                    onChange={(e) => setQuizTitle(e.target.value)}
+                    disabled
+                    readOnly
                     placeholder="Contoh: UTS IPA Kelas 8"
-                    className="neon-input w-full px-3.5 py-2.5 rounded-xl text-sm bg-white"
+                    className="neon-input w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-100 text-slate-600 cursor-not-allowed select-none"
                   />
                 </div>
 
                 {/* Textarea Teks Mentah */}
                 <div>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
-                    <label className="text-xs font-semibold text-indigo-700 uppercase tracking-wider">
-                      SOAL & JAWABAN (LENGKAPI KUNCI JAWABAN)
+                    <label className="text-xs font-semibold text-indigo-700 tracking-wider">
+                      SOAL &amp; JAWABAN
                     </label>
-                    <span className="text-[11px] text-slate-500">
-                      Tips: Tandai kunci dengan{' '}
-                      <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      Tips: Tandai jawaban pakai{' '}
+                      <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded font-bold">
                         *
-                      </code>{' '}
-                      atau{' '}
-                      <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded">
-                        Jawaban: A
                       </code>
                     </span>
                   </div>
