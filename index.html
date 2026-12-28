@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Versi terakhir tersimpan di chat -->
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
@@ -106,6 +107,50 @@
       box-shadow:
         0 0 20px rgba(139, 92, 246, 0.25),
         inset 0 0 20px rgba(6, 182, 212, 0.12);
+    }
+    /* Animasi & efek cahaya neon untuk ikon kotak unggah */
+    @keyframes neonPulseGlow {
+      0%, 100% {
+        box-shadow:
+          0 0 10px rgba(6, 182, 212, 0.45),
+          0 0 20px rgba(99, 102, 241, 0.30),
+          inset 0 0 8px rgba(255, 255, 255, 0.35);
+      }
+      50% {
+        box-shadow:
+          0 0 16px rgba(34, 211, 238, 0.72),
+          0 0 28px rgba(217, 70, 239, 0.48),
+          inset 0 0 12px rgba(255, 255, 255, 0.50);
+      }
+    }
+    @keyframes neonArrowFloat {
+      0%, 100% {
+        transform: translateY(1px);
+      }
+      50% {
+        transform: translateY(-2.5px);
+      }
+    }
+    @keyframes neonSpinSlow {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    .neon-upload-icon-wrap {
+      background: linear-gradient(135deg, #06b6d4 0%, #6366f1 52%, #ec4899 100%);
+      animation: neonPulseGlow 2.4s ease-in-out infinite;
+    }
+    .neon-upload-ring {
+      background: conic-gradient(from 0deg, #22d3ee, #818cf8, #e879f9, #22d3ee);
+      opacity: 0.55;
+      filter: blur(4px);
+      animation: neonSpinSlow 6s linear infinite;
+    }
+    .neon-upload-arrow {
+      animation: neonArrowFloat 1.8s ease-in-out infinite;
     }
     .neon-input {
       border: 1.5px solid rgba(99, 102, 241, 0.32);
@@ -2057,12 +2102,12 @@ D. 82`;
                   <Wand2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="font-extrabold text-slate-950 leading-tight text-[16px] sm:text-[18px]">
+                  <h1 className="font-extrabold text-slate-950 leading-tight text-[17px] sm:text-[18px]">
                     Aplikasi Latihan Soal PG
                   </h1>
                   <p className="text-[11px] sm:text-sm text-slate-700">
-                    <strong className="font-extrabold text-[13px]">
-                      Special app to : Devina, Farrel, Kiano. Semangat belajarnya...
+                    <strong className="font-extrabold text-[14px]">
+                      Special app to : Devina, Farrel, Kiano. Semangat ya belajarnya..
                     </strong>
                   </p>
                 </div>
@@ -2250,7 +2295,7 @@ D. 82`;
                 {/* Area Upload Dokumen */}
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="neon-upload transition-all rounded-xl p-5 text-center cursor-pointer group"
+                  className="neon-upload transition-all rounded-xl py-2.5 px-4 text-center cursor-pointer group relative overflow-hidden"
                 >
                   <input
                     ref={fileInputRef}
@@ -2259,15 +2304,55 @@ D. 82`;
                     onChange={handleFileUpload}
                     className="hidden"
                   />
-                  <div className="w-11 h-11 rounded-full bg-white text-cyan-600 border border-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.2)] flex items-center justify-center mx-auto mb-2.5 group-hover:scale-105 transition-transform">
-                    <Upload className="w-5 h-5" />
+                  {/* Ikon Unggah Neon dengan Efek Halo Berputar & Panah Mengambang */}
+                  <div className="relative w-10 h-10 mx-auto mb-1.5 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+                    <div className="absolute -inset-1 rounded-2xl neon-upload-ring pointer-events-none" />
+                    <div
+                      className={`relative w-10 h-10 rounded-xl neon-upload-icon-wrap border border-white/60 flex items-center justify-center ${
+                        isParsingFile ? 'animate-pulse' : ''
+                      }`}
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        className="w-5 h-5 drop-shadow-[0_0_5px_rgba(255,255,255,0.85)]"
+                      >
+                        {/* Garis Awan Neon */}
+                        <path
+                          d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"
+                          stroke="white"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        {/* Panah Unggah Mengambang */}
+                        <g className="neon-upload-arrow">
+                          <path
+                            d="M12 21v-8.5m0 0-3 3m3-3 3 3"
+                            stroke="white"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </g>
+                        {/* Aksen Kilau Bintang Neon */}
+                        <path
+                          d="M20 3v2.2m-1.1-1.1h2.2"
+                          stroke="#a5f3fc"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                        />
+                        <circle cx="4" cy="5.5" r="1" fill="#f5d0fe" />
+                      </svg>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-slate-800">
+                  <p className="text-sm font-semibold text-slate-800 leading-tight">
                     {isParsingFile
                       ? 'Membaca dokumen...'
                       : 'Klik untuk unggah file Word (.docx) atau .txt'}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 leading-tight mt-0.5">
                     Otomatis baca gambar, format berbeda (Bold/Miring/Silang/Warna), &amp; daftar kunci
                   </p>
                 </div>
@@ -2294,21 +2379,21 @@ D. 82`;
                       SOAL &amp; JAWABAN
                     </label>
                     <span className="text-[11px] font-bold text-slate-700">
-                      Tips: Tandai jawaban pakai{' '}
+                      Lengkapi kunci jawaban pakai{' '}
                       <code className="bg-cyan-50 text-indigo-700 border border-cyan-200 px-1 rounded font-bold">
                         *
                       </code>
                     </span>
                   </div>
                   <textarea
-                    rows={10}
+                    rows={15}
                     value={rawText}
                     onChange={(e) => {
                       setRawText(e.target.value);
                       setHasUnsavedTextChanges(true);
                     }}
                     placeholder="Tempel soal Pilihan Ganda di sini..."
-                    className="neon-input w-full p-3.5 rounded-xl text-[13px] font-mono leading-relaxed bg-white"
+                    className="neon-input w-full p-3.5 rounded-xl text-[14px] font-mono leading-relaxed bg-white"
                   />
                 </div>
 
