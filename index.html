@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Versi terakhir tersimpan di chat (Aplikasi Latihan Soal PG) -->
+<!-- Aplikasi Latihan Soal PG (Versi Terakhir Tersimpan) -->
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aplikasi Latihan Soal PG</title>
+  <title>Latihan Soal Khusus PG</title>
 
   <!-- Pengaturan Ikon & Tampilan Layar Penuh saat Di-instal ke Menu Android -->
   <meta name="theme-color" content="#0b1120" />
@@ -19,7 +19,7 @@
       try {
         const iconUrl = new URL('icon.png', window.location.href).href;
         const manifestData = {
-          name: 'Aplikasi Latihan Soal PG',
+          name: 'Latihan Soal Khusus PG',
           short_name: 'Soal PG',
           start_url: window.location.href,
           display: 'standalone',
@@ -637,6 +637,18 @@
         <line x1="6" y1="6" x2="18" y2="18" />
       </IconBase>
     );
+    const ChevronDown = (p) => (
+      <IconBase {...p}>
+        <polyline points="6 9 12 15 18 9" />
+      </IconBase>
+    );
+    const ExternalLink = (p) => (
+      <IconBase {...p}>
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        <polyline points="15 3 21 3 21 9" />
+        <line x1="10" y1="14" x2="21" y2="3" />
+      </IconBase>
+    );
 
     // ========================================================================
     // EFEK SUARA LUCU (WEB AUDIO API — TANPA FILE MP3 EKSTERNAL)
@@ -791,29 +803,65 @@
       }
     };
 
-    const SAMPLE_QUIZ_TEXT = `1. Planet terbesar di tata surya kita adalah...
-A. Mars
-B. Jupiter*
-C. Saturnus
-D. Neptunus
+    const SAMPLE_QUIZ_TEXT = `1. Apa nama selat yang memisahkan Pulau Jawa dan Pulau Sumatra?
+A. Selat Bali
+B. Selat Sunda*
+C. Selat Makassar
+D. Selat Malaka
 
-2. Proses pembuatan makanan pada tumbuhan hijau dengan bantuan cahaya matahari disebut...
-A. Respirasi
-B. Evaporasi
-C. Fotosintesis*
-D. Fermentasi
+2. Logam manakah yang pada suhu ruangan berbentuk cair?
+A. Besi
+B. Aluminium
+C. Raksa*
+D. Timah
 
-3. Ibu kota Provinsi Jawa Barat adalah...
-A. Bandung*
-B. Semarang
-C. Surabaya
-D. Serang
+3. Alat musik tradisional Angklung berasal dari provinsi mana di Indonesia?
+A. Jawa Tengah
+B. Jawa Barat*
+C. Jawa Timur
+D. Bali
 
-4. Hasil dari 15 x 4 + 12 adalah...
-A. 62
-B. 68
-C. 72*
-D. 82`;
+4. Organ tubuh manusia yang berfungsi utama untuk memompa darah ke seluruh tubuh adalah...
+A. Paru-paru
+B. Hati
+C. Ginjal
+D. Jantung*
+
+5. Apa nama negara terkecil di dunia berdasarkan luas wilayahnya?
+A. Monako
+B. Vatikan*
+C. Singapura
+D. San Marino
+
+6. Tari Saman yang terkenal dengan gerakan kompak dan cepatnya berasal dari daerah...
+A. Aceh*
+B. Sumatra Barat
+C. Kalimantan Timur
+D. Sulawesi Selatan
+
+7. Apa simbol kimia untuk unsur Oksigen?
+A. Ok
+B. Ox
+C. O*
+D. Os
+
+8. Hewan mamalia laut terbesar yang hidup di bumi saat ini adalah...
+A. Hiu paus
+B. Paus biru*
+C. Paus pembunuh (Orca)
+D. Lumba-lumba
+
+9. Apa nama ibu kota negara Thailand?
+A. Manila
+B. Hanoi
+C. Bangkok*
+D. Kuala Lumpur
+
+10. Alat yang digunakan untuk mengukur suhu tubuh manusia disebut...
+A. Barometer
+B. Termometer*
+C. Higrometer
+D. Speedometer`;
 
     // ========================================================================
     // FUNGSI PARSER OTOMATIS DOKUMEN SOAL PG (TEKS & WORD .DOCX)
@@ -1785,6 +1833,7 @@ D. 82`;
       const [isAiSolving, setIsAiSolving] = useState(false);
       const [hasUnsavedTextChanges, setHasUnsavedTextChanges] = useState(false);
       const [toast, setToast] = useState(null);
+      const [showPdfTips, setShowPdfTips] = useState(false);
 
       // State Mode Kuiz Soal
       const [currentIndex, setCurrentIndex] = useState(0);
@@ -2388,8 +2437,8 @@ D. 82`;
                   <Wand2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="font-extrabold text-slate-950 leading-tight text-[17px] sm:text-[18px]">
-                    Aplikasi Latihan Soal PG
+                  <h1 className="font-extrabold text-slate-900 leading-tight text-[18px] sm:text-[18px]">
+                    Latihan Soal Khusus PG
                   </h1>
                   <p className="text-[11px] sm:text-sm text-slate-700">
                     <strong className="font-extrabold text-[14px]">
@@ -2412,8 +2461,9 @@ D. 82`;
                   <span className="truncate">1. Setting</span>
                 </button>
                 <button
+				disabled={true}
                   onClick={handleStartStudentPreview}
-                  className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                  className={`opacity-50 cursor-not-allowed flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2.5 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     activeMode === 'student'
                       ? 'neon-btn-primary text-white'
                       : isQuizReady
@@ -2665,6 +2715,63 @@ D. 82`;
                   </p>
                 </div>
 
+                {/* Bantuan Konversi PDF ke Word (PDF24 Tools) + Tips Format PDF (Tersembunyi Default) */}
+                <div className="rounded-xl bg-gradient-to-r from-cyan-50/70 via-indigo-50/60 to-fuchsia-50/60 border border-indigo-200/80 px-3 py-2.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Punya file PDF?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPdfTips((prev) => !prev)}
+                        aria-expanded={showPdfTips}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/90 hover:bg-white border border-indigo-200 text-[11px] font-semibold text-indigo-700 transition-all"
+                      >
+                        <Info className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                        <span>Tips PDF</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                            showPdfTips ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    <a
+                      href="https://tools.pdf24.org/id/pdf-ke-word"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg neon-btn-outline text-xs font-bold transition-all active:scale-95"
+                    >
+                      <span>Ubah PDF ke Word</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    </a>
+                  </div>
+
+                  {showPdfTips && (
+                    <div className="pt-2.5 border-t border-indigo-200/70 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                      <p className="font-bold text-indigo-800">
+                        Tips agar soal &amp; gambar dari PDF terbaca rapi setelah jadi Word (.docx):
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>
+                          <strong>Gunakan PDF teks asli (bukan hasil foto/scan):</strong> PDF yang dibuat dari Word/ketikan komputer akan terbaca sempurna. PDF hasil foto kertas biasanya tidak memiliki teks sehingga tidak bisa dibaca otomatis.
+                        </li>
+                        <li>
+                          <strong>Format 1 kolom &amp; penomoran jelas:</strong> Soal idealnya tersusun 1 kolom dari atas ke bawah dengan nomor urut (<code className="bg-white/90 px-1 rounded font-semibold text-indigo-700">1., 2., 3.</code>) dan pilihan jelas (<code className="bg-white/90 px-1 rounded font-semibold text-indigo-700">A., B., C., D.</code>) agar kalimat tidak tercampur saat dikonversi.
+                        </li>
+                        <li>
+                          <strong>Posisi gambar menempel di soal:</strong> Pastikan gambar berada tepat di atas/bawah teks soalnya (sebelum pilihan A–D) supaya otomatis masuk ke nomor soal yang sesuai.
+                        </li>
+                        <li>
+                          <strong>Cek kunci jawaban:</strong> Setelah file <code className="bg-white/90 px-1 rounded font-semibold text-indigo-700">.docx</code> diunggah, jika ada kunci jawaban yang belum terdeteksi, tinggal tambahkan tanda <code className="bg-white/90 px-1 rounded font-semibold text-indigo-700">*</code> secara manual atau klik tombol <strong>Bantu Jawab pakai AI</strong>.
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
                 {/* Input Judul Kuis (Nonaktif / Hanya Baca) */}
                 <div>
                   <label className="block text-xs font-semibold text-indigo-700 uppercase tracking-wider mb-1.5">
@@ -2809,7 +2916,7 @@ D. 82`;
                         ? 'Lengkapi dan simpan kunci jawaban terlebih dahulu'
                         : 'Simpan kuis ke memori HP'
                     }
-                    className={`w-full sm:w-auto justify-center px-3 sm:px-3.5 py-3 sm:py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                    className={`w-full sm:w-auto justify-center px-3 sm:px-3.5 py-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition-all ${
                       isQuizReady && !isSavingQuiz
                         ? 'neon-btn-outline active:scale-95'
                         : 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
@@ -2820,19 +2927,19 @@ D. 82`;
                     ) : (
                       <Save className="w-3.5 h-3.5 shrink-0" />
                     )}
-                    <span className="truncate">
+                    <span className="leading-tight text-center">
                       {isSavingQuiz
                         ? 'Menyimpan...'
                         : currentSavedId
                         ? 'Perbarui di HP'
-                        : 'Simpan ke HP'}
+                        : 'Simpan Soal & Jawaban ke HP'}
                     </span>
                   </button>
                   <button
                     onClick={handleStartStudentPreview}
                     disabled={!isQuizReady}
                     title={!isQuizReady ? 'Lengkapi kunci jawaban terlebih dahulu' : 'Mulai kerjakan soal'}
-                    className={`w-full sm:w-auto justify-center px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                    className={`w-full sm:w-auto justify-center px-3 sm:px-4 py-4 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition-all ${
                       isQuizReady
                         ? `text-white active:scale-95 ${theme.primary}`
                         : 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
